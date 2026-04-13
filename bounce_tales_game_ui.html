@@ -1,0 +1,385 @@
+
+<style>
+  @keyframes bounce { 0%,100%{transform:translateY(0) scaleY(1) scaleX(1)} 40%{transform:translateY(-32px) scaleY(1.08) scaleX(0.94)} 80%{transform:translateY(-8px) scaleY(0.95) scaleX(1.06)} }
+  @keyframes cloudDrift { from{transform:translateX(0)} to{transform:translateX(30px)} }
+  @keyframes starPop { 0%{transform:scale(0) rotate(-30deg);opacity:0} 70%{transform:scale(1.2) rotate(5deg);opacity:1} 100%{transform:scale(1) rotate(0deg);opacity:1} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,100,50,0.4)} 50%{box-shadow:0 0 0 8px rgba(255,100,50,0)} }
+  @keyframes shimmer { 0%,100%{opacity:1} 50%{opacity:0.6} }
+  @keyframes grassWave { 0%,100%{transform:scaleX(1)} 50%{transform:scaleX(1.01)} }
+
+  * { box-sizing:border-box; margin:0; padding:0; user-select:none; }
+
+  #game-root {
+    width:100%; background:#87CEEB; font-family:var(--font-sans);
+    border-radius:16px; overflow:hidden; position:relative;
+    min-height:420px;
+  }
+
+  .screen { display:none; width:100%; min-height:420px; position:relative; animation:fadeIn 0.25s ease; }
+  .screen.active { display:flex; flex-direction:column; }
+
+  /* ── SKY BG ── */
+  .sky-bg {
+    position:absolute; inset:0;
+    background:linear-gradient(175deg,#5BBCE4 0%,#87CEEB 45%,#B0DFF7 100%);
+    overflow:hidden;
+  }
+  .cloud { position:absolute; opacity:0.85; }
+  .cloud svg { animation:cloudDrift 6s ease-in-out infinite alternate; }
+  .hill {
+    position:absolute; bottom:0; width:110%; left:-5%;
+    animation:grassWave 4s ease-in-out infinite;
+  }
+
+  /* ── HOME ── */
+  #home { align-items:center; justify-content:flex-end; padding-bottom:24px; }
+  .title-wrap { position:absolute; top:18px; width:100%; text-align:center; z-index:10; }
+  .game-title {
+    font-size:32px; font-weight:700; letter-spacing:1px;
+    color:#fff; text-shadow:0 2px 0 #c84a00, 0 4px 8px rgba(0,0,0,0.25);
+    line-height:1;
+  }
+  .game-sub { font-size:13px; color:rgba(255,255,255,0.85); margin-top:4px; letter-spacing:2px; text-transform:uppercase; }
+  .ball-wrap { position:absolute; top:90px; left:50%; transform:translateX(-50%); z-index:10; }
+  .ball-anim { animation:bounce 0.9s cubic-bezier(0.36,0.07,0.19,0.97) infinite; }
+  .ball-shadow { width:48px; height:8px; background:rgba(0,0,0,0.18); border-radius:50%; margin:0 auto; margin-top:2px; filter:blur(2px); }
+  .home-btns { display:flex; flex-direction:column; gap:10px; z-index:10; width:170px; }
+  .btn-main {
+    padding:11px 0; border-radius:24px; border:none; cursor:pointer;
+    font-size:15px; font-weight:600; letter-spacing:0.5px;
+    transition:transform 0.1s, box-shadow 0.1s;
+    box-shadow:0 4px 0 rgba(0,0,0,0.18);
+  }
+  .btn-main:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,0.18); }
+  .btn-play { background:linear-gradient(180deg,#ff7c2a,#e85510); color:#fff; animation:pulse 2s infinite; }
+  .btn-levels { background:linear-gradient(180deg,#5dd46a,#29a83a); color:#fff; }
+  .btn-settings { background:linear-gradient(180deg,#5ba8ff,#2568d4); color:#fff; }
+  .btn-exit { background:linear-gradient(180deg,#bbb,#888); color:#fff; }
+
+  /* ── GAMEPLAY ── */
+  #gameplay { position:relative; }
+  .top-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 14px; z-index:20; position:relative;
+    background:rgba(0,0,0,0.22); backdrop-filter:blur(4px);
+  }
+  .hud-pill {
+    background:rgba(255,255,255,0.18); border-radius:20px;
+    padding:4px 12px; display:flex; align-items:center; gap:6px;
+    font-size:13px; font-weight:600; color:#fff;
+    border:1px solid rgba(255,255,255,0.25);
+  }
+  .hud-pill span { font-size:11px; opacity:0.7; font-weight:400; }
+  .hud-icon { font-size:14px; }
+  .pause-btn {
+    background:rgba(255,255,255,0.22); border:1px solid rgba(255,255,255,0.3);
+    border-radius:10px; padding:4px 10px; color:#fff; font-size:16px;
+    cursor:pointer; line-height:1;
+  }
+  .play-area { flex:1; position:relative; overflow:hidden; min-height:260px; }
+  .platform { position:absolute; border-radius:8px; }
+  .p1 { bottom:80px; left:30px; width:90px; height:16px; background:#5d3a1a; border-top:4px solid #7a5230; }
+  .p2 { bottom:140px; left:160px; width:80px; height:16px; background:#5d3a1a; border-top:4px solid #7a5230; }
+  .p3 { bottom:100px; right:40px; width:100px; height:16px; background:#5d3a1a; border-top:4px solid #7a5230; }
+  .coin { position:absolute; width:18px; height:18px; border-radius:50%; background:linear-gradient(145deg,#ffe066,#f5a623); border:2px solid #c87d00; animation:shimmer 1.2s ease-in-out infinite; }
+  .c1 { bottom:104px; left:52px; } .c2 { bottom:164px; left:178px; } .c3 { bottom:124px; right:70px; }
+  .game-ball { position:absolute; bottom:96px; left:38px; animation:bounce 0.9s cubic-bezier(0.36,0.07,0.19,0.97) infinite; }
+  .controls { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; z-index:20; position:relative; }
+  .ctrl-group { display:flex; gap:8px; }
+  .ctrl-btn {
+    width:52px; height:44px; border-radius:12px; border:none; cursor:pointer;
+    font-size:20px; font-weight:700; color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 0 rgba(0,0,0,0.22); transition:transform 0.08s;
+    background:rgba(30,30,80,0.55); backdrop-filter:blur(4px);
+    border:1.5px solid rgba(255,255,255,0.25);
+  }
+  .ctrl-btn:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,0.22); }
+  .jump-btn {
+    width:64px; height:64px; border-radius:50%; font-size:24px;
+    background:linear-gradient(180deg,#ff7c2a,#e85510);
+    box-shadow:0 5px 0 #a03308;
+    border:2.5px solid rgba(255,255,255,0.4);
+  }
+
+  /* ── PAUSE ── */
+  #pause { align-items:center; justify-content:center; }
+  .overlay { position:absolute; inset:0; background:rgba(10,30,60,0.62); backdrop-filter:blur(3px); }
+  .pause-card {
+    position:relative; z-index:10; background:rgba(255,255,255,0.13);
+    border:1.5px solid rgba(255,255,255,0.28); border-radius:20px;
+    padding:28px 36px; text-align:center; min-width:220px;
+    animation:fadeIn 0.2s ease;
+  }
+  .pause-title { font-size:22px; font-weight:700; color:#fff; margin-bottom:6px; text-shadow:0 2px 4px rgba(0,0,0,0.3); }
+  .pause-score { font-size:13px; color:rgba(255,255,255,0.7); margin-bottom:20px; }
+  .pause-btns { display:flex; flex-direction:column; gap:10px; }
+  .p-btn {
+    padding:10px 0; border-radius:24px; border:none; cursor:pointer;
+    font-size:14px; font-weight:600; letter-spacing:0.3px; width:160px;
+    box-shadow:0 4px 0 rgba(0,0,0,0.2); transition:transform 0.1s;
+  }
+  .p-btn:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,0.2); }
+  .pb-resume { background:linear-gradient(180deg,#5dd46a,#29a83a); color:#fff; }
+  .pb-restart { background:linear-gradient(180deg,#5ba8ff,#2568d4); color:#fff; }
+  .pb-quit { background:linear-gradient(180deg,#bbb,#777); color:#fff; }
+  .sound-row { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:14px; }
+  .sound-label { font-size:13px; color:rgba(255,255,255,0.75); }
+  .toggle { width:40px; height:22px; border-radius:11px; background:#ccc; position:relative; cursor:pointer; transition:background 0.2s; border:none; }
+  .toggle.on { background:#5dd46a; }
+  .toggle::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left 0.2s; }
+  .toggle.on::after { left:21px; }
+
+  /* ── GAME OVER ── */
+  #gameover { align-items:center; justify-content:center; }
+  .go-card {
+    position:relative; z-index:10; background:rgba(255,255,255,0.14);
+    border:1.5px solid rgba(255,255,255,0.3); border-radius:22px;
+    padding:28px 32px; text-align:center; min-width:240px;
+    animation:fadeIn 0.25s ease;
+  }
+  .go-title { font-size:24px; font-weight:700; color:#ffe066; margin-bottom:2px; text-shadow:0 2px 6px rgba(0,0,0,0.4); }
+  .go-sub { font-size:12px; color:rgba(255,255,255,0.7); margin-bottom:16px; letter-spacing:1px; text-transform:uppercase; }
+  .score-box { background:rgba(0,0,0,0.2); border-radius:12px; padding:10px 20px; margin-bottom:16px; }
+  .score-num { font-size:30px; font-weight:700; color:#fff; }
+  .score-lbl { font-size:11px; color:rgba(255,255,255,0.6); }
+  .stars-row { display:flex; justify-content:center; gap:8px; margin-bottom:18px; }
+  .star { font-size:28px; opacity:0; animation:starPop 0.4s ease forwards; }
+  .star:nth-child(1) { animation-delay:0.1s; }
+  .star:nth-child(2) { animation-delay:0.25s; }
+  .star:nth-child(3) { animation-delay:0.4s; color:#bbb; }
+  .go-btns { display:flex; gap:10px; justify-content:center; }
+  .g-btn {
+    padding:10px 18px; border-radius:24px; border:none; cursor:pointer;
+    font-size:13px; font-weight:600; box-shadow:0 4px 0 rgba(0,0,0,0.2);
+    transition:transform 0.1s;
+  }
+  .g-btn:active { transform:translateY(2px); }
+  .gb-retry { background:linear-gradient(180deg,#ff7c2a,#e85510); color:#fff; }
+  .gb-next { background:linear-gradient(180deg,#5dd46a,#29a83a); color:#fff; }
+
+  /* ── VICTORY ── */
+  #victory { align-items:center; justify-content:center; }
+  .vic-card {
+    position:relative; z-index:10;
+    background:rgba(255,255,255,0.15); border:1.5px solid rgba(255,255,255,0.32);
+    border-radius:22px; padding:28px 32px; text-align:center; min-width:240px;
+    animation:fadeIn 0.25s ease;
+  }
+  .vic-title { font-size:26px; font-weight:700; color:#ffe066; text-shadow:0 2px 6px rgba(0,0,0,0.35); margin-bottom:2px; }
+  .vic-sub { font-size:12px; color:rgba(255,255,255,0.75); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:14px; }
+  .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .stat-cell { background:rgba(0,0,0,0.2); border-radius:10px; padding:8px; }
+  .stat-val { font-size:20px; font-weight:700; color:#fff; }
+  .stat-lbl { font-size:10px; color:rgba(255,255,255,0.55); text-transform:uppercase; letter-spacing:0.5px; }
+  .vic-stars { display:flex; justify-content:center; gap:8px; margin-bottom:16px; }
+  .vic-star { font-size:30px; animation:starPop 0.4s ease forwards; opacity:0; }
+  .vic-star:nth-child(1){animation-delay:0.05s}
+  .vic-star:nth-child(2){animation-delay:0.2s}
+  .vic-star:nth-child(3){animation-delay:0.35s}
+
+  /* nav tabs */
+  .nav-tabs { display:flex; gap:6px; justify-content:center; padding:8px 0 0; }
+  .nav-tab {
+    padding:5px 13px; border-radius:20px; border:1.5px solid rgba(255,255,255,0.35);
+    background:rgba(255,255,255,0.12); color:rgba(255,255,255,0.85);
+    font-size:11px; cursor:pointer; font-weight:500; letter-spacing:0.3px;
+    transition:background 0.15s;
+  }
+  .nav-tab:hover { background:rgba(255,255,255,0.22); }
+  .nav-tab.active { background:rgba(255,255,255,0.32); color:#fff; border-color:rgba(255,255,255,0.6); }
+</style>
+
+<div id="game-root">
+
+  <!-- HOME -->
+  <div id="home" class="screen active">
+    <div class="sky-bg">
+      <div class="cloud" style="top:14px;left:8%"><svg width="90" height="38" viewBox="0 0 90 38"><ellipse cx="45" cy="28" rx="44" ry="16" fill="rgba(255,255,255,0.88)"/><ellipse cx="30" cy="22" rx="22" ry="16" fill="rgba(255,255,255,0.88)"/><ellipse cx="58" cy="20" rx="18" ry="13" fill="rgba(255,255,255,0.88)"/></svg></div>
+      <div class="cloud" style="top:28px;right:6%"><svg width="70" height="30" viewBox="0 0 70 30" style="animation-duration:8s"><ellipse cx="35" cy="22" rx="34" ry="12" fill="rgba(255,255,255,0.75)"/><ellipse cx="22" cy="17" rx="17" ry="12" fill="rgba(255,255,255,0.75)"/><ellipse cx="48" cy="15" rx="14" ry="10" fill="rgba(255,255,255,0.75)"/></svg></div>
+      <div class="hill" style="bottom:0">
+        <svg width="100%" viewBox="0 0 800 160" preserveAspectRatio="none">
+          <ellipse cx="150" cy="160" rx="220" ry="90" fill="#4caf50"/>
+          <ellipse cx="500" cy="160" rx="280" ry="80" fill="#43a047"/>
+          <ellipse cx="750" cy="160" rx="180" ry="70" fill="#388e3c"/>
+          <rect x="0" y="118" width="800" height="42" fill="#388e3c"/>
+          <ellipse cx="80" cy="118" rx="120" ry="32" fill="#4caf50"/>
+          <ellipse cx="400" cy="120" rx="200" ry="28" fill="#4caf50"/>
+          <ellipse cx="700" cy="118" rx="160" ry="28" fill="#43a047"/>
+        </svg>
+      </div>
+    </div>
+    <div class="title-wrap">
+      <div class="game-title">Bounce Tales</div>
+      <div class="game-sub">Classic Edition</div>
+    </div>
+    <div class="ball-wrap">
+      <div class="ball-anim">
+        <svg width="64" height="64" viewBox="0 0 64 64">
+          <defs>
+            <radialGradient id="ballGrad" cx="35%" cy="30%" r="60%">
+              <stop offset="0%" stop-color="#ff9966"/>
+              <stop offset="60%" stop-color="#e83020"/>
+              <stop offset="100%" stop-color="#8b0000"/>
+            </radialGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="url(#ballGrad)" stroke="rgba(0,0,0,0.15)" stroke-width="1"/>
+          <ellipse cx="24" cy="22" rx="8" ry="5" fill="rgba(255,255,255,0.35)" transform="rotate(-20,24,22)"/>
+          <ellipse cx="44" cy="18" rx="3" ry="2" fill="rgba(255,255,255,0.25)"/>
+        </svg>
+      </div>
+      <div class="ball-shadow"></div>
+    </div>
+    <div class="home-btns" style="z-index:10">
+      <button class="btn-main btn-play" onclick="showScreen('gameplay')">▶  Play</button>
+      <button class="btn-main btn-levels" onclick="showScreen('gameover')">🏆  Levels</button>
+      <button class="btn-main btn-settings" onclick="showScreen('pause')">⚙  Settings</button>
+      <button class="btn-main btn-exit" onclick="showScreen('victory')">✕  Exit</button>
+    </div>
+  </div>
+
+  <!-- GAMEPLAY -->
+  <div id="gameplay" class="screen">
+    <div class="sky-bg" style="opacity:0.7">
+      <div class="cloud" style="top:32px;left:12%"><svg width="70" height="28"><ellipse cx="35" cy="20" rx="33" ry="12" fill="rgba(255,255,255,0.7)"/><ellipse cx="22" cy="15" rx="16" ry="11" fill="rgba(255,255,255,0.7)"/><ellipse cx="50" cy="14" rx="13" ry="9" fill="rgba(255,255,255,0.7)"/></svg></div>
+      <div class="hill" style="bottom:0;opacity:0.7">
+        <svg width="100%" viewBox="0 0 800 80" preserveAspectRatio="none">
+          <ellipse cx="200" cy="80" rx="260" ry="55" fill="#4caf50"/>
+          <ellipse cx="600" cy="80" rx="300" ry="45" fill="#388e3c"/>
+          <rect x="0" y="55" width="800" height="25" fill="#388e3c"/>
+        </svg>
+      </div>
+    </div>
+    <!-- TOP BAR -->
+    <div class="top-bar">
+      <div class="hud-pill"><span class="hud-icon">⭐</span><span>Score</span>1240</div>
+      <div class="hud-pill"><span class="hud-icon">❤</span><span>Lives</span>3</div>
+      <div class="hud-pill"><span class="hud-icon">⏱</span><span>Time</span>42s</div>
+      <button class="pause-btn" onclick="showScreen('pause')">⏸</button>
+    </div>
+    <!-- PLAY AREA -->
+    <div class="play-area">
+      <div class="platform p1"></div>
+      <div class="platform p2"></div>
+      <div class="platform p3"></div>
+      <div class="coin c1"></div>
+      <div class="coin c2"></div>
+      <div class="coin c3"></div>
+      <div class="game-ball">
+        <svg width="40" height="40" viewBox="0 0 64 64">
+          <defs><radialGradient id="bg2" cx="35%" cy="30%" r="60%"><stop offset="0%" stop-color="#ff9966"/><stop offset="60%" stop-color="#e83020"/><stop offset="100%" stop-color="#8b0000"/></radialGradient></defs>
+          <circle cx="32" cy="32" r="30" fill="url(#bg2)" stroke="rgba(0,0,0,0.15)" stroke-width="1"/>
+          <ellipse cx="24" cy="22" rx="8" ry="5" fill="rgba(255,255,255,0.35)" transform="rotate(-20,24,22)"/>
+        </svg>
+      </div>
+    </div>
+    <!-- CONTROLS -->
+    <div class="controls" style="background:rgba(0,0,0,0.2)">
+      <div class="ctrl-group">
+        <button class="ctrl-btn">◀</button>
+        <button class="ctrl-btn">▶</button>
+      </div>
+      <button class="ctrl-btn jump-btn">↑</button>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div id="pause" class="screen">
+    <div class="sky-bg" style="filter:blur(2px) brightness(0.7)">
+      <div class="hill" style="bottom:0"><svg width="100%" viewBox="0 0 800 100" preserveAspectRatio="none"><ellipse cx="200" cy="100" rx="280" ry="70" fill="#4caf50"/><ellipse cx="600" cy="100" rx="300" ry="55" fill="#388e3c"/><rect x="0" y="65" width="800" height="35" fill="#388e3c"/></svg></div>
+    </div>
+    <div class="overlay"></div>
+    <div class="pause-card">
+      <div class="pause-title">⏸ Paused</div>
+      <div class="pause-score">Score: 1240 · Level 3</div>
+      <div class="pause-btns">
+        <button class="p-btn pb-resume" onclick="showScreen('gameplay')">▶ Resume</button>
+        <button class="p-btn pb-restart" onclick="showScreen('gameplay')">↺ Restart</button>
+        <button class="p-btn pb-quit" onclick="showScreen('home')">✕ Quit</button>
+      </div>
+      <div class="sound-row">
+        <span class="sound-label">🔊 Sound</span>
+        <button class="toggle on" id="soundToggle" onclick="this.classList.toggle('on')"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="gameover" class="screen">
+    <div class="sky-bg" style="filter:brightness(0.65)">
+      <div class="hill" style="bottom:0"><svg width="100%" viewBox="0 0 800 100" preserveAspectRatio="none"><ellipse cx="300" cy="100" rx="350" ry="65" fill="#4caf50"/><ellipse cx="700" cy="100" rx="260" ry="50" fill="#388e3c"/><rect x="0" y="70" width="800" height="30" fill="#388e3c"/></svg></div>
+    </div>
+    <div class="overlay"></div>
+    <div class="go-card">
+      <div class="go-title">Game Over</div>
+      <div class="go-sub">Level 3 · Better luck next time!</div>
+      <div class="score-box">
+        <div class="score-num">1,240</div>
+        <div class="score-lbl">Final Score</div>
+      </div>
+      <div class="stars-row">
+        <div class="star">⭐</div>
+        <div class="star">⭐</div>
+        <div class="star" style="color:#aaa;font-size:24px">☆</div>
+      </div>
+      <div class="go-btns">
+        <button class="g-btn gb-retry" onclick="showScreen('gameplay')">↺ Retry</button>
+        <button class="g-btn gb-next" onclick="showScreen('victory')">Next ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY -->
+  <div id="victory" class="screen">
+    <div class="sky-bg" style="filter:brightness(0.8)">
+      <div class="cloud" style="top:10px;left:5%"><svg width="80" height="32"><ellipse cx="40" cy="24" rx="38" ry="14" fill="rgba(255,255,255,0.82)"/><ellipse cx="25" cy="18" rx="20" ry="13" fill="rgba(255,255,255,0.82)"/><ellipse cx="55" cy="16" rx="16" ry="11" fill="rgba(255,255,255,0.82)"/></svg></div>
+      <div class="cloud" style="top:18px;right:4%"><svg width="68" height="28" style="animation-delay:-3s"><ellipse cx="34" cy="20" rx="33" ry="11" fill="rgba(255,255,255,0.72)"/><ellipse cx="20" cy="15" rx="16" ry="10" fill="rgba(255,255,255,0.72)"/><ellipse cx="49" cy="13" rx="14" ry="9" fill="rgba(255,255,255,0.72)"/></svg></div>
+      <div class="hill" style="bottom:0"><svg width="100%" viewBox="0 0 800 100" preserveAspectRatio="none"><ellipse cx="200" cy="100" rx="280" ry="70" fill="#56c35a"/><ellipse cx="600" cy="100" rx="300" ry="55" fill="#43a047"/><rect x="0" y="68" width="800" height="32" fill="#43a047"/></svg></div>
+    </div>
+    <div class="overlay" style="background:rgba(5,40,10,0.48)"></div>
+    <div class="vic-card">
+      <div class="vic-title">🏆 Level Clear!</div>
+      <div class="vic-sub">Level 3 Complete</div>
+      <div class="vic-stars">
+        <div class="vic-star">⭐</div>
+        <div class="vic-star">⭐</div>
+        <div class="vic-star">⭐</div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-val">2,480</div><div class="stat-lbl">Score</div></div>
+        <div class="stat-cell"><div class="stat-val">38s</div><div class="stat-lbl">Time</div></div>
+        <div class="stat-cell"><div class="stat-val">12</div><div class="stat-lbl">Coins</div></div>
+        <div class="stat-cell"><div class="stat-val">2</div><div class="stat-lbl">Lives left</div></div>
+      </div>
+      <div class="go-btns">
+        <button class="g-btn gb-retry" onclick="showScreen('gameplay')">↺ Retry</button>
+        <button class="g-btn gb-next" onclick="showScreen('home')">🏠 Home</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAV TABS -->
+  <div class="nav-tabs" style="position:relative;z-index:30;background:rgba(0,0,0,0.18);padding:6px 0 8px">
+    <button class="nav-tab active" id="tab-home" onclick="showScreen('home');setTab(this)">🏠 Home</button>
+    <button class="nav-tab" id="tab-gameplay" onclick="showScreen('gameplay');setTab(this)">🎮 Play</button>
+    <button class="nav-tab" id="tab-pause" onclick="showScreen('pause');setTab(this)">⏸ Pause</button>
+    <button class="nav-tab" id="tab-gameover" onclick="showScreen('gameover');setTab(this)">💀 Game Over</button>
+    <button class="nav-tab" id="tab-victory" onclick="showScreen('victory');setTab(this)">🏆 Victory</button>
+  </div>
+</div>
+
+<script>
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(t => {
+    if(t.id === 'tab-'+id) t.classList.add('active');
+    else t.classList.remove('active');
+  });
+}
+function setTab(el) {
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+</script>
